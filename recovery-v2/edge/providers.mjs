@@ -58,8 +58,8 @@ export function createProviderService({
     try {
       const response = await fetchImpl('https://api.tavily.com/search', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.TAVILY_API_KEY },
-        body: JSON.stringify({ query, max_results: maxResults, include_answer: true, include_raw_content: false, include_images: false }),
-        signal: AbortSignal.timeout(30000), redirect: 'error',
+        body: JSON.stringify({ query, max_results: maxResults, search_depth: 'basic', include_answer: false, include_raw_content: false, include_images: false }),
+        signal: AbortSignal.timeout(22000), redirect: 'manual',
       });
       if (!response.ok) throw new Error('Upstream failure');
       const data = await response.json();

@@ -23,7 +23,7 @@ export function createSessions({secret,signingKey,origin,fetchImpl=globalThis.fe
   let response;try{response=await readChallenge(req);}catch{return json(400,{error:'Verificación no válida.'},origin);}
   if(typeof response!=='string'||!response||response.length>2048)return json(400,{error:'Verificación no válida.'},origin);
   let check;try{
-   const r=await fetchImpl(SITEVERIFY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret,response}),signal:AbortSignal.timeout(6000),redirect:'error'});
+   const r=await fetchImpl(SITEVERIFY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret,response}),signal:AbortSignal.timeout(6000),redirect:'manual'});
    if(!r.ok)throw Error('Verification unavailable');check=await r.json();
   }catch{return json(503,{error:'No se pudo confirmar la verificación.'},origin);}
   if(check.success!==true||check.hostname!==domain||check.action!=='logisearch_session')return json(403,{error:'La verificación ha caducado o no es válida.'},origin);
@@ -39,5 +39,5 @@ export function createSessions({secret,signingKey,origin,fetchImpl=globalThis.fe
   const ok=await crypto.subtle.verify('HMAC',await key(),decode(signature),enc.encode(full.slice(0,-44)));
   return ok?'visitor:'+id:null;
  }
- return {issue,authenticate};
+ return {issue,authenticate,configured};
 }

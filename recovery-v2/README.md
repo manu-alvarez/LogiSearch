@@ -14,3 +14,9 @@ El repositorio original documenta el gateway y conserva las fuentes anteriores. 
 - `node --test edge/handler.test.mjs` comprueba autenticación, orígenes, cuotas, contratos, privacidad de errores y respuestas de imagen. Los proveedores de estas pruebas son simulados.
 - Con una cuenta autorizada, probar una ruta sintética, sus fuentes web, RFQ/PDF, cálculo local, historial, voz según compatibilidad del navegador, enlace de rastreo oficial y una imagen generada. Verificar resultado real y fallos visibles; no presentar estimaciones como precios actuales ni enlaces de seguimiento como posiciones en directo.
 - No reemplazar la ruta pública del portfolio hasta que las llamadas reales y el flujo de autenticación pasen. El original en msbross.me no se altera.
+
+### Cloudflare: salida HTTPS y sesión pública
+
+La consulta autenticada a Tavily dio HTTP 200 tras cambiar el tratamiento de redirecciones a `manual` en la versión piloto. El código rechaza respuestas no 2xx y no reenvía credenciales a destinos alternativos. Pruebas desde el Worker devolvieron enlaces de la Autoridad Portuaria de Barcelona. No se ha establecido la causa interna del error anterior.
+
+Para activar sesiones públicas, configurar `LOGISEARCH_TURNSTILE_SECRET` y una clave de firma independiente `LOGISEARCH_SESSION_SIGNING_KEY` como secretos del Worker. `/health` expone solo el estado de configuración, no prueba que una verificación real funcione. El cliente solo debe contener la URL pública del Worker y la sitekey pública. No publicar el frontend hasta probar `/session` y las operaciones desde el dominio autorizado.
