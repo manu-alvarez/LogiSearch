@@ -32,6 +32,7 @@ a=src.index('async function VY(e)')
 b=src.index('var UY=',a)
 src=src[:a]+'async function VY(e){return (await (await backendLogi()).gateway("answer",{query:e,prompt:"Modo experto de logística, transporte y comercio internacional. Si la consulta no pertenece a esta temática, explica brevemente el alcance. Distingue normativa de recomendaciones y no supongas tarifas en directo. Consulta: "+e})).text}\nasync function HY(e){return (await (await backendLogi()).gateway("answer",{query:e,prompt:"Modo de búsqueda general. Responde la pregunta con precisión y separa los hechos sustentados de lo que no se pudo comprobar. Consulta: "+e})).text}'+src[b:]
 src=src.replace('Gemini 2.0 + Tavily + Local Storage','Workers AI + Tavily + historial local')
+src=src.replace('Estimación basada en tarifas de mercado actuales. Los precios finales pueden variar según el transportista y las condiciones del envío.','Estimación orientativa con valores de referencia; no es una cotización en tiempo real. Confirma los importes con el transportista.')
 (p/'assets/index-logisearch-v2-gateway.js').write_text(src)
 h=(p/'upstream-index.html').read_text()
 h=h[:h.index('<body>')]+'''<body>
