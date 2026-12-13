@@ -28,6 +28,10 @@ src=src[:start]+'i=await (await backendLogi()).gateway("image",{prompt:t})'+src[
 assert 'image.pollinations.ai/prompt' not in src
 assert all(h not in src for h in ('api.tavily.com/search','generativelanguage.googleapis.com','api.groq.com/openai','openrouter.ai/api/v1/chat/completions','VITE_GEMINI_API_KEY'))
 assert all(x in src for x in ('Container Tracker','Vessel Tracker','Estudio Creativo','Calculadora CBM'))
+a=src.index('async function VY(e)')
+b=src.index('var UY=',a)
+src=src[:a]+'async function VY(e){return (await (await backendLogi()).gateway("answer",{query:e,prompt:"Modo experto de logística, transporte y comercio internacional. Si la consulta no pertenece a esta temática, explica brevemente el alcance. Distingue normativa de recomendaciones y no supongas tarifas en directo. Consulta: "+e})).text}\nasync function HY(e){return (await (await backendLogi()).gateway("answer",{query:e,prompt:"Modo de búsqueda general. Responde la pregunta con precisión y separa los hechos sustentados de lo que no se pudo comprobar. Consulta: "+e})).text}'+src[b:]
+src=src.replace('Gemini 2.0 + Tavily + Local Storage','Workers AI + Tavily + historial local')
 (p/'assets/index-logisearch-v2-gateway.js').write_text(src)
 h=(p/'upstream-index.html').read_text()
 h=h[:h.index('<body>')]+'''<body>
