@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import worker from './worker.mjs';
+const origin='https://manuelalvarez.dev', pilot='test_only_'+'x'.repeat(40);
+function env(overrides={}) {
+ let calls={ai:0,d1:0,search:0}; let rows=new Map();
+ return {calls, rows, e:{LOGISEARCH_LEGACY_PILOT_ENABLED:'true', LOGISEARCH_PILOT_TOKEN:pilot,LOGISEARCH_TAVILY_KEY:'test-placeholder-only',AI:{async run(name,body){calls.ai++;assert.equal(name,'@cf/meta/llama-3.3-70b-instruct-fp8-fast');return {response:'mock only'};}},QUOTAS:{prepare(){return {bind(day,a,max){return{async first(){calls.d1++;let count=rows.get(a)||0;if(count>=max)return null;rows.set(a,count+1);return{calls:count+1}}}}}}},...overrides}};
+}
+const request=(path,body={prompt:'test'},headers={})=>new Request('https://worker.invalid/'+path,{method:'POST',headers:{origin,authorization:'Bearer '+pilot,'content-type':'application/json',...headers},body:JSON.stringify(body)});
+test('unverified cost gates before quota or providers',async()=>{let {e,calls}=env(); for(let a of ['generate','image','search']){let r=await worker.fetch(request(a,a==='search'?{query:'test'}:undefined),e); assert.equal(r.status,503)}assert.equal(calls.ai+calls.d1,0)});
+test('legacy pilot is disabled by default',async()=>{let {e,calls}=env({LOGISEARCH_LEGACY_PILOT_ENABLED:undefined});assert.equal((await worker.fetch(request('generate'),e)).status,401);assert.equal(calls.d1,0)});
+test('health does not expose secret presence or pilot state',async()=>{let {e}=env();let r=await worker.fetch(new Request('https://worker.invalid/health'),e);let d=await r.json();assert.deepEqual(d.available,{generate:false,search:false,image:false});assert.equal('pilot' in d,false)});
+test('wrong origin does not consume quota',async()=>{let {e,calls}=env({LOGISEARCH_CF_TEXT_FREE_VERIFIED:'true',LOGISEARCH_TEXT_MODEL:'@cf/meta/llama-3.3-70b-instruct-fp8-fast'});assert.equal((await worker.fetch(request('generate',undefined,{origin:'https://evil.invalid'}),e)).status,403);assert.equal(calls.d1,0)});
+test('caps 8 generations atomically with fake model only',async()=>{let {e,calls}=env({LOGISEARCH_CF_TEXT_FREE_VERIFIED:'true',LOGISEARCH_TEXT_MODEL:'@cf/meta/llama-3.3-70b-instruct-fp8-fast'});for(let n=0;n<8;n++)assert.equal((await worker.fetch(request('generate'),e)).status,200);assert.equal((await worker.fetch(request('generate'),e)).status,429);assert.equal(calls.ai,8)});
+test('UTF8 byte limit holds before quota', async()=>{let {e,calls}=env({LOGISEARCH_CF_TEXT_FREE_VERIFIED:'true',LOGISEARCH_TEXT_MODEL:'@cf/meta/llama-3.3-70b-instruct-fp8-fast'});assert.equal((await worker.fetch(request('generate',{prompt:'🙂'.repeat(3001)}),e)).status,400);assert.equal(calls.d1,0)});
+test('Tavily mock only basic search; cap 24/day; 402 maps 429',async()=>{let {e,calls}=env({LOGISEARCH_TAVILY_FREE_VERIFIED:'true'}); const real=globalThis.fetch; globalThis.fetch=async (url,opt)=>{assert.equal(url,'https://api.tavily.com/search');assert.equal(JSON.parse(opt.body).search_depth,'basic');calls.search++;return Response.json({results:[{title:'mock',url:'https://example.invalid/',content:'test'}]},{status:calls.search===1?402:200})};try {assert.equal((await worker.fetch(request('search',{query:'test'}),e)).status,429);for(let n=1;n<24;n++)assert.equal((await worker.fetch(request('search',{query:'test'}),e)).status,200);assert.equal((await worker.fetch(request('search',{query:'test'}),e)).status,429);assert.equal(calls.search,24);}finally{globalThis.fetch=real}});
+test('text and image controls independent; old model is never chosen',async()=>{
+ let {e,calls}=env({LOGISEARCH_CF_TEXT_FREE_VERIFIED:'true',LOGISEARCH_TEXT_MODEL:'@cf/meta/llama-3.1-8b-instruct-fp8-fast'});
+ assert.equal((await worker.fetch(request('generate'),e)).status,503);
+ assert.equal((await worker.fetch(request('image'),e)).status,503);
+ e.LOGISEARCH_TEXT_MODEL='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+ assert.equal((await worker.fetch(request('generate'),e)).status,200);
+ assert.equal((await worker.fetch(request('image'),e)).status,503);
+ assert.equal(calls.ai,1);
+});
+test('successful mocked image only after its separate free flag',async()=>{
+ let {e}=env({LOGISEARCH_CF_IMAGE_FREE_VERIFIED:'true',AI:{async run(model,input){assert.equal(model,'@cf/black-forest-labs/flux-1-schnell');assert.equal(input.steps,4);return {image:Buffer.from([137,80,78,71]).toString('base64')}}}});
+ assert.equal((await worker.fetch(request('image'),e)).status,200);
+ assert.equal((await worker.fetch(request('image'),e)).status,200);
+ assert.equal((await worker.fetch(request('image'),e)).status,429);
+ assert.equal((await worker.fetch(request('generate'),e)).status,503);
+});

@@ -112,3 +112,7 @@ Repositorio público — Todos los derechos reservados © 2026
 
 ## Server-side AI and search gateway
 See [gateway setup](docs/GATEWAY.md) and `server.env.example`. Provider credentials belong only in the server environment. The candidate frontend requires a verified Supabase session and a same-origin gateway; validate public access and abuse controls before production rollout.
+
+## Worker público en Cloudflare · 24/12/2026
+
+El frontend de portfolio en https://manuelalvarez.dev/apps/logisearch/ se publica desde el repositorio del portfolio. Su gateway Cloudflare es independiente del gateway Node local de este repositorio. La fuente del Worker desplegado se conserva ahora en [`deployments/cloudflare`](deployments/cloudflare/README.md), con pruebas unitarias offline de límites y validación. Texto mediante Workers AI Llama 3.3 con límite gratuito; búsqueda e imágenes en pausa hasta acreditar las cuotas individuales. No se incluyen credenciales ni identificadores de infraestructura privada.
