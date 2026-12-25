@@ -1,8 +1,8 @@
 # LogiSearch AI
 
-**Buscador logístico inteligente con IA** — Rutas nacionales e internacionales, costos, regulaciones y documentación en tiempo real.
+**Hub logístico inteligente con IA y herramientas de cálculo.** La edición pública ofrece asistencia de texto e imágenes generativas con cuota gratuita; los servicios que exigen datos de mercado o búsqueda web no están operativos sin una fuente confirmada.
 
-## 🚀 Características
+## 🚀 Funciones del proyecto fuente (no todas activas en la edición pública)
 
 - **Búsqueda inteligente** — Describe tu envío en lenguaje natural y obtén análisis completo
 - **Nacional e internacional** — Soporte para envíos locales, europeos y globales
@@ -113,6 +113,6 @@ Repositorio público — Todos los derechos reservados © 2026
 ## Server-side AI and search gateway
 See [gateway setup](docs/GATEWAY.md) and `server.env.example`. Provider credentials belong only in the server environment. The candidate frontend requires a verified Supabase session and a same-origin gateway; validate public access and abuse controls before production rollout.
 
-## Worker público en Cloudflare · 24/12/2026
+## Worker público en Cloudflare · 25/12/2026
 
-El frontend de portfolio en https://manuelalvarez.dev/apps/logisearch/ se publica desde el repositorio del portfolio. Su gateway Cloudflare es independiente del gateway Node local de este repositorio. La fuente del Worker desplegado se conserva ahora en [`deployments/cloudflare`](deployments/cloudflare/README.md), con pruebas unitarias offline de límites y validación. Texto mediante Workers AI Llama 3.3 con límite gratuito; búsqueda e imágenes en pausa hasta acreditar las cuotas individuales. No se incluyen credenciales ni identificadores de infraestructura privada.
+El frontend de portfolio en https://manuelalvarez.dev/apps/logisearch/ se publica desde el repositorio del portfolio. Su gateway Cloudflare es independiente del gateway Node local de este repositorio. La fuente del Worker desplegado se conserva ahora en [`deployments/cloudflare`](deployments/cloudflare/README.md), con pruebas unitarias offline de límites y validación. Texto mediante Workers AI Llama 3.3 (8 consultas/día globales) e imágenes FLUX.1 Schnell (2 imágenes/día globales), con plan Free, sesión Turnstile y sin alternativa de pago. Generación de imagen comprobada en el Estudio Creativo (1024 × 1024). Tavily y la integración del catálogo UE permanecen desactivadas: cuenta/consumo Tavily sin verificar, acceso del Worker al catálogo UE no confirmado. El Asistente de texto enlaza al portal oficial data.europa.eu, sin fingir búsqueda universal. No se incluyen credenciales ni identificadores de infraestructura privada.
