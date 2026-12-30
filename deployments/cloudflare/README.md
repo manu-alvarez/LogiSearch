@@ -9,3 +9,9 @@ Fuente en producción comprobada el 25/12/2026, versión activa `b9b1871b` (cód
 - Estado final real: health online, generate=true, image=true, search=false, datasets=false, sessions=true. Frontend de portfolio `manu-alvarez/manu-alvarez.github.io`, commit de retirada 61825b93ce4ee9281dac936f1699aed13a0cafa7. 
 
 Pruebas offline: `node --test worker.test.mjs`, 13/13. Los proveedores y cuota se simulan sólo en pruebas. También se verificaron 12 reservas y rechazo de la 13ª con SQLite real local y el esquema nuevo. No manipular ni reiniciar contadores de producción. Configuración de despliegue existente se conserva de forma privada; para otro entorno hay que vincular su propio D1/AI/Turnstile y verificar Free sin cargos.
+
+## Candidate second public origin (pending publication)
+
+Branch `fix/nominalia-public-origin` adds the exact HTTPS origin `https://msbross.me` alongside the existing `https://manuelalvarez.dev`. Before deploying the branch, verify the existing Turnstile site's allowed hostnames include both domains. The session endpoint now checks the verified Turnstile hostname against the requesting origin; new v2 sessions are signed with their origin and cannot be reused across hosts. Existing v1 sessions remain valid on the original portfolio only until expiry. The origin allowlist, provider flags, daily/monthly caps, D1 quota bindings, and private credentials must not be broadened or reset beyond the stated change.
+
+Deploy validation requires read-only health and preflight for each origin; provider success is not claimed from health alone. No inference or paid request is necessary for preflight checks. Data stored by the original frontend in the browser remains isolated by origin; a mirrored frontend does not migrate or synchronize local history.

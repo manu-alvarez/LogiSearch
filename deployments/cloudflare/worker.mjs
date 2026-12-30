@@ -1,4 +1,6 @@
-const ORIGIN='https://manuelalvarez.dev';
+const LEGACY_ORIGIN='https://manuelalvarez.dev';
+const ALLOWED_ORIGINS=new Set([LEGACY_ORIGIN,'https://msbross.me']);
+const originAllowed=origin=>ALLOWED_ORIGINS.has(origin);
 // Cost controls: verified Free accounts only; no fallback to paid APIs.
 const limits={generate:8,search:24,image:2,datasets:12}, size={generate:12000,search:1600,image:500,datasets:250};
 const allowedTextModel='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -37,30 +39,35 @@ function guardedSessions(e){
  const configured=typeof secret==='string'&&secret.length>12&&typeof signingKey==='string'&&signingKey.length>=32;
  const key=()=>crypto.subtle.importKey('raw',enc.encode(signingKey),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
  async function issue(req,json){
-  if(req.headers.get('origin')!==ORIGIN)return json(403,{error:'Origen no autorizado.'});
+  const origin=req.headers.get('origin');
+  if(!originAllowed(origin))return json(403,{error:'Origen no autorizado.'});
   if(req.method!=='POST')return json(405,{error:'Método no permitido.'});
   if(!configured)return json(503,{error:'La verificación aún no está configurada.'});
   let response;try{const reader=req.body.getReader(),dec=new TextDecoder('utf-8',{fatal:true});let raw='',size=0;for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4096){await reader.cancel();throw Error();}raw+=dec.decode(value,{stream:true});}response=JSON.parse(raw+dec.decode()).response;}catch{return json(400,{error:'Verificación no válida.'});}
   if(typeof response!=='string'||!response||response.length>2048)return json(400,{error:'Verificación no válida.'});
   let check;try{const r=await fetch(SITEVERIFY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secret,response}),signal:AbortSignal.timeout(6000),redirect:'manual'});if(!r.ok)throw Error();check=await r.json();}catch{return json(503,{error:'No se pudo confirmar la verificación.'});}
-  if(check.success!==true||check.hostname!==new URL(ORIGIN).hostname||check.action!=='logisearch_session')return json(403,{error:'La verificación ha caducado o no es válida.'});
-  const expires=Date.now()+ttlMs,body='v1.'+expires+'.'+crypto.randomUUID();const signature=encode(await crypto.subtle.sign('HMAC',await key(),enc.encode(body)));
+  if(check.success!==true||check.hostname!==new URL(origin).hostname||check.action!=='logisearch_session')return json(403,{error:'La verificación ha caducado o no es válida.'});
+  const expires=Date.now()+ttlMs,body='v2.'+expires+'.'+crypto.randomUUID();const signature=encode(await crypto.subtle.sign('HMAC',await key(),enc.encode(body+'\n'+origin)));
   return json(200,{token:body+'.'+signature,expires});
  }
  async function authenticate(req){
-  if(!configured||req.headers.get('origin')!==ORIGIN)return false;
-  const raw=/^Bearer (v1\.([0-9]{13})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{43}))$/.exec(req.headers.get('authorization')||'');
+  const origin=req.headers.get('origin');
+  if(!configured||!originAllowed(origin))return false;
+  const raw=/^Bearer (v[12]\.([0-9]{13})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{43}))$/.exec(req.headers.get('authorization')||'');
   if(!raw)return false;const [,full,expiry,,signature]=raw;
   const time=Number(expiry),current=Date.now();if(!Number.isSafeInteger(time)||time<=current||time-current>ttlMs)return false;
-  return crypto.subtle.verify('HMAC',await key(),decode(signature),enc.encode(full.slice(0,-44)));
+  // Legacy sessions were issued only for the portfolio. New sessions are origin-bound.
+  const legacy=full.startsWith('v1.');if(legacy&&origin!==LEGACY_ORIGIN)return false;
+  const body=full.slice(0,-44);
+  return crypto.subtle.verify('HMAC',await key(),decode(signature),enc.encode(legacy?body:body+'\n'+origin));
  }
  return {issue,authenticate,configured};
 }
 export default{async fetch(r,e){
 const o=r.headers.get('origin'),headers={'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
 const json=(status,data)=>Response.json(data,{status,headers});
-if(o&&o!==ORIGIN)return json(403,{error:'Origen no autorizado.'});
-if(o===ORIGIN)Object.assign(headers,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST, OPTIONS'});
+if(o&&!originAllowed(o))return json(403,{error:'Origen no autorizado.'});
+if(originAllowed(o))Object.assign(headers,{'Access-Control-Allow-Origin':o,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST, OPTIONS'});
 const a=new URL(r.url).pathname.replace(/^[/]|[/]$/g,''), sessions=guardedSessions(e);
 if(a==='health'&&r.method==='GET')return json(200,{service:'logisearch-v2',status:'online',available:{generate:available(e,'generate')&&!!e.QUOTAS,search:available(e,'search')&&!!e.QUOTAS,image:available(e,'image')&&!!e.QUOTAS,datasets:available(e,'datasets')&&!!e.QUOTAS},sessions:sessions.configured});
 if(r.method==='OPTIONS')return new Response(null,{status:204,headers});
